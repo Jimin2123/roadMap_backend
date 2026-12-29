@@ -71,8 +71,6 @@ public class Work24Client {
             .queryParam("sort", "ASC")
             .queryParam("sortCol", "TRNG_BGDE");
 
-    System.out.println(builder.toUriString());
-
     String uri = builder.build(true).encode().toUriString();
 
     return restClient.get()
