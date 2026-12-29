@@ -11,7 +11,6 @@ import com.shingu.roadmap.security.model.CustomUserDetails;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -82,7 +81,7 @@ public class DiagnosisController implements DiagnosisControllerSwagger {
             long duration = System.currentTimeMillis() - startTime;
             log.error("[DiagnosisController.runDiagnosis] EXCEPTION - memberId: {}, duration: {}ms, error: {}",
                 userDetails != null ? userDetails.getMemberId() : "null", duration, e.getMessage(), e);
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+            throw e; // DiagnosisExceptionHandler 가 원인에 맞는 상태 코드(409 등)로 변환
         }
     }
 
@@ -122,6 +121,10 @@ public class DiagnosisController implements DiagnosisControllerSwagger {
             // SSE Emitter 생성 및 등록
             log.debug("[DiagnosisController.streamDiagnosisProgress] Creating SSE emitter for diagnosisId: {}", diagnosisId);
             SseEmitter emitter = emitterManager.createEmitter(diagnosisId);
+
+            // 연결 전에 이미 끝난 진단은 이후 이벤트가 오지 않으므로 최종 상태를 바로 보낸다.
+            diagnosisService.findFinishedProgress(diagnosisId)
+                    .ifPresent(progress -> emitterManager.complete(diagnosisId, progress));
 
             long duration = System.currentTimeMillis() - startTime;
             log.info("[DiagnosisController.streamDiagnosisProgress] EXIT - diagnosisId: {}, duration: {}ms, emitter created",

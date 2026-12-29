@@ -59,11 +59,25 @@ public class EnhancedJwtAuthenticationFilter extends OncePerRequestFilter {
         final String clientIp  = resolveClientIp(request);
         final String userAgent = resolveUserAgent(request);
 
+        // 컨트롤러에서 난 예외까지 인증 실패(401)로 바뀌지 않도록, 체인 호출은 try 블록 밖에서 한다.
+        if (authenticateRequest(request, response, clientIp, userAgent)) {
+            filterChain.doFilter(request, response);
+        }
+    }
+
+    /**
+     * 토큰을 검증해 인증을 세팅한다.
+     *
+     * @return 요청을 계속 진행하면 true, 이미 401 응답을 썼으면 false
+     */
+    private boolean authenticateRequest(HttpServletRequest request,
+                                        HttpServletResponse response,
+                                        String clientIp,
+                                        String userAgent) throws IOException {
         try {
             final String token = extractBearerToken(request);
             if (token == null) {
-                filterChain.doFilter(request, response);
-                return;
+                return true;
             }
 
             final TokenValidationResult validation = jwtUtil.validateToken(token, TokenType.ACCESS);
@@ -80,19 +94,18 @@ public class EnhancedJwtAuthenticationFilter extends OncePerRequestFilter {
                     log.warn("auth success publish failed: {}", pubEx.toString());
                 }
 
-                filterChain.doFilter(request, response);
-                return;
+                return true;
             }
 
             // 토큰 만료는 재발급을 위한 정상 시나리오일 수 있으므로, 요청을 계속 진행시켜 permitAll() 경로에 대한 접근을 허용한다.
             if (validation.getErrorType() == TokenValidationResult.ValidationError.EXPIRED) {
                 SecurityContextHolder.clearContext(); // 컨텍스트는 비워줌
-                filterChain.doFilter(request, response);
-                return;
+                return true;
             }
 
             // 만료 외 다른 모든 토큰 오류(형식, 서명 등)는 비정상으로 간주하고 즉시 실패 처리
             handleAuthenticationFailure(response, validation, clientIp, userAgent);
+            return false;
 
         } catch (Exception e) {
             log.error("Unexpected error in JWT filter", e);
@@ -104,7 +117,7 @@ public class EnhancedJwtAuthenticationFilter extends OncePerRequestFilter {
             }
 
             handleUnexpectedError(response);
-            return;
+            return false;
         }
     }
 

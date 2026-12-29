@@ -3,6 +3,8 @@ package com.shingu.roadmap.diagnosis.repository;
 import com.shingu.roadmap.diagnosis.domain.DiagnosisResult;
 import com.shingu.roadmap.diagnosis.domain.DiagnosisStatus;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -77,4 +79,13 @@ public interface DiagnosisResultRepository extends JpaRepository<DiagnosisResult
             @Param("memberId") Long memberId,
             @Param("statusList") List<DiagnosisStatus> statusList
     );
+
+    /**
+     * 서버가 진단 도중 종료되어 진행 중으로 남은 기록을 실패로 정리합니다.
+     */
+    @Modifying
+    @Transactional
+    @Query("UPDATE DiagnosisResult d SET d.status = :failed WHERE d.status IN :interrupted")
+    int failInterrupted(@Param("failed") DiagnosisStatus failed,
+                        @Param("interrupted") List<DiagnosisStatus> interrupted);
 }
