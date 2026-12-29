@@ -37,6 +37,9 @@ public class Address {
   @Column(length = 20)
   private String zonecode;      // 우편번호
 
+  @Column(length = 5)
+  private String sigunguCode;   // 시군구 코드 (지역별 정책 조회용, 우편번호와 다름)
+
   @OneToOne(mappedBy = "address", fetch = FetchType.LAZY)
   private Member member;
 
@@ -45,12 +48,14 @@ public class Address {
                   String addressJibun,
                   String addressDetail,
                   String regionCity,
-                  String zonecode) {
+                  String zonecode,
+                  String sigunguCode) {
     this.address = normalize(address);
     this.addressJibun = normalize(addressJibun);
     this.addressDetail = normalize(addressDetail);
     this.regionCity = normalize(regionCity);
     this.zonecode = normalize(zonecode);
+    this.sigunguCode = normalize(sigunguCode);
   }
 
   /* Member와의 양방향 편의 (Member.setAddress에서 사용) */
@@ -60,11 +65,12 @@ public class Address {
   private static String normalize(String v) { return (v == null || v.isBlank()) ? null : v.trim(); }
 
   /* (선택) 의미 있는 변경 메서드 제공 — @Setter 대신 의도가 드러나게 */
-  public void relocate(String newAddress, String newJibun, String newDetail, String newRegionCity, String newZonecode) {
+  public void relocate(String newAddress, String newJibun, String newDetail, String newRegionCity, String newZonecode, String newSigunguCode) {
     this.address = normalize(newAddress);
     this.addressJibun = normalize(newJibun);
     this.addressDetail = normalize(newDetail);
     this.regionCity = normalize(newRegionCity);
     this.zonecode = normalize(newZonecode);
+    this.sigunguCode = normalize(newSigunguCode);
   }
 }

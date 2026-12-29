@@ -25,5 +25,9 @@ public record AddressRequest(
 
         @Schema(description = "우편번호", example = "06236")
         @Pattern(regexp = "^\\d{5}$", message = "우편번호는 5자리 숫자여야 합니다.")
-        String zonecode
+        String zonecode,
+
+        @Schema(description = "시군구 코드 (행정표준코드 5자리)", example = "11680")
+        @Pattern(regexp = "^\\d{5}$", message = "시군구 코드는 5자리 숫자여야 합니다.")
+        String sigunguCode
 ) { }

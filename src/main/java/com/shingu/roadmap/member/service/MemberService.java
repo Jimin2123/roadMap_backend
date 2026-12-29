@@ -212,6 +212,7 @@ public class MemberService {
                 .addressDetail(req.addressDetail())
                 .regionCity(req.regionCity())
                 .zonecode(req.zonecode())
+                .sigunguCode(req.sigunguCode())
                 .build();
     }
 

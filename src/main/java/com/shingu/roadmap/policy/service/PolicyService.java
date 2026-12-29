@@ -15,7 +15,7 @@ public class PolicyService {
   private final YouthPolicyService youthPolicyService;
   private final MemberRepository memberRepository;
 
-  private static final int NATIONWIDE = 0;
+  private static final String NATIONWIDE = null;
 
   public YouthPolicyListResponse getYouthPolicyList(int page, int size) {
     return youthPolicyService.getAllYouthPolicies(page, size, NATIONWIDE);
@@ -24,12 +24,14 @@ public class PolicyService {
   public YouthPolicyListResponse getYouthPolicyListByUserInfo(Long memberId, int page, int size) {
     Member member = memberRepository.findById(memberId)
             .orElseThrow(() -> new MemberNotFoundException(memberId));
-    return youthPolicyService.getAllYouthPolicies(page, size, resolveZoneCode(member.getAddress()));
-  }
+    Address address = member.getAddress();
+    String sigunguCode = address == null ? NATIONWIDE : address.getSigunguCode();
 
-  /** 주소는 선택 입력이므로, 우편번호가 없으면 전국 정책을 조회한다. */
-  private int resolveZoneCode(Address address) {
-    String zonecode = address == null ? null : address.getZonecode();
-    return zonecode != null && zonecode.matches("\\d{5}") ? Integer.parseInt(zonecode) : NATIONWIDE;
+    YouthPolicyListResponse response = youthPolicyService.getAllYouthPolicies(page, size, sigunguCode);
+    // 전국 대상 정책은 모든 지역에 포함되므로, 0건이면 행정구역 개편으로 폐지된 코드다.
+    if (sigunguCode != null && response.result().pagging().totCount() == 0) {
+      return youthPolicyService.getAllYouthPolicies(page, size, NATIONWIDE);
+    }
+    return response;
   }
 }
