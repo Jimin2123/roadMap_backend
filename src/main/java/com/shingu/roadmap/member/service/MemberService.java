@@ -82,6 +82,7 @@ public class MemberService {
             // 기존 프로필 업데이트 (도메인 메서드 사용)
             profile.updateEducationLevel(req.educationLevel() != null ? req.educationLevel().name() : null);
             profile.updateProfileImageUrl(req.profileImageUrl());
+            profile.updateCurrentJob(req.currentJob());
             profile.setResume(resume);
         }
 
@@ -144,6 +145,7 @@ public class MemberService {
             profile = Profile.builder()
                     .educationLevel(req.educationLevel() != null ? req.educationLevel().name() : null)
                     .profileImageUrl(req.profileImageUrl())
+                    .currentJob(req.currentJob())
                     .desiredJobs(new HashSet<>())
                     .profileSkills(new HashSet<>())
                     .desiredCapabilities(new HashSet<>())
@@ -154,6 +156,7 @@ public class MemberService {
             // 기존 프로필이 있으면 업데이트 (도메인 메서드 사용)
             profile.updateEducationLevel(req.educationLevel() != null ? req.educationLevel().name() : null);
             profile.updateProfileImageUrl(req.profileImageUrl());
+            profile.updateCurrentJob(req.currentJob());
 
             // 기존 스킬/희망직무 클리어
             profile.getProfileSkills().clear();
@@ -216,6 +219,7 @@ public class MemberService {
         return Profile.builder()
                 .educationLevel(req.educationLevel() != null ? req.educationLevel().name() : null)
                 .profileImageUrl(req.profileImageUrl())
+                .currentJob(req.currentJob())
                 .desiredJobs(new HashSet<>())
                 .profileSkills(new HashSet<>())
                 .desiredCapabilities(new HashSet<>())
@@ -248,10 +252,11 @@ public class MemberService {
                 .collect(Collectors.toMap(Skill::getName, s -> s));
 
         // 2. 새로 생성해야 할 스킬들 추출
-        Set<Skill> newSkills = skillNames.stream()
+        // (저장 전에는 id 가 모두 null 이라 Set 에 담으면 하나만 남으므로 List 를 사용)
+        List<Skill> newSkills = skillNames.stream()
                 .filter(name -> !existingSkills.containsKey(name))
                 .map(name -> Skill.builder().name(name).build())
-                .collect(Collectors.toSet());
+                .toList();
 
         // 3. 새 스킬들을 배치로 저장
         if (!newSkills.isEmpty()) {
@@ -301,10 +306,11 @@ public class MemberService {
                 .collect(Collectors.toMap(Skill::getName, s -> s));
 
         // 2. 새로 생성해야 할 스킬들 추출
-        Set<Skill> newSkills = skillNames.stream()
+        // (저장 전에는 id 가 모두 null 이라 Set 에 담으면 하나만 남으므로 List 를 사용)
+        List<Skill> newSkills = skillNames.stream()
                 .filter(name -> !existingSkills.containsKey(name))
                 .map(name -> Skill.builder().name(name).build())
-                .collect(Collectors.toSet());
+                .toList();
 
         // 3. 새 스킬들을 배치로 저장
         if (!newSkills.isEmpty()) {
