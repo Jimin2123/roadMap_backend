@@ -37,17 +37,15 @@ public class ResumeCertificate {
         if (resume == null || certificate == null) {
             throw new IllegalArgumentException("resume/certificate must not be null");
         }
+        // id 가 비어 있으면 Set 이 서로 다른 자격증을 같은 것으로 보고 하나만 남긴다.
+        this.id = new ResumeCertificateId(resume.getId(), certificate.getJmcd());
         this.resume = resume;
         this.certificate = certificate;
         this.acquiredYear = normalize(acquiredYear);
     }
 
     public static ResumeCertificate of(Resume resume, Certificate certificate, String acquiredYear) {
-        return ResumeCertificate.builder()
-                .resume(resume)
-                .certificate(certificate)
-                .acquiredYear(acquiredYear)
-                .build();
+        return new ResumeCertificate(resume, certificate, acquiredYear);
     }
 
     public void changeAcquiredYear(String year) {

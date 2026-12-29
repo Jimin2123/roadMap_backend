@@ -14,15 +14,15 @@ public class Introduction {
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   private Long id;
 
-  @Column(name = "growth_process")
+  @Column(name = "growth_process", columnDefinition = "TEXT")
   private String growthProcess; // 성장과정
 
-  @Column(name = "strengths")
+  @Column(name = "strengths", columnDefinition = "TEXT")
   private String strengths; // 장점 및 강점
 
-  @Column(name = "school_life")
+  @Column(name = "school_life", columnDefinition = "TEXT")
   private String schoolLife; // 학교생활
 
-  @Column(name = "motivation")
+  @Column(name = "motivation", columnDefinition = "TEXT")
   private String motivation; // 지원동기
 }

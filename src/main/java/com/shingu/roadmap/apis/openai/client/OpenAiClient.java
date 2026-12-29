@@ -7,23 +7,25 @@ import com.shingu.roadmap.apis.openai.logging.SecureLogger;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Component;
-import org.springframework.web.reactive.function.BodyInserters;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
 
 import java.time.Duration;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.TimeoutException;
 import java.util.UUID;
 
 @Component
 @RequiredArgsConstructor
 @Slf4j
 public class OpenAiClient {
+
+  private static final String NCS_CODE_INSTRUCTIONS = """
+          NCS 직무 코드는 반드시 파일 검색으로 찾은 내용에 있는 8자리 코드만 사용하세요.
+          파일에서 확인하지 못한 코드는 추측해서 만들지 마세요.
+          요청에 적힌 출력 형식만 지키고, 출처 표시나 설명은 붙이지 마세요.
+          """;
 
   private final OpenAiConfig config;
   private final OpenAiErrorHandler errorHandler;
@@ -72,33 +74,46 @@ public class OpenAiClient {
             });
   }
 
-  public Mono<String> generateAssistantResponse(String userInput) {
-    return generateAssistantResponse(userInput, config.getNcsCodeAssistantId());
-  }
-
   /**
-   * 지정된 Assistant ID를 사용하여 Assistant 응답 생성
+   * OpenAI 벡터 저장소에 올려 둔 NCS 코드 파일을 검색해 답변을 생성합니다. (Responses API)
    * @param userInput 사용자 입력
-   * @param assistantId 사용할 Assistant ID
-   * @return Assistant 응답
+   * @return 모델이 생성한 응답 텍스트
    */
-  public Mono<String> generateAssistantResponse(String userInput, String assistantId) {
+  public Mono<String> generateNcsCodeResponse(String userInput) {
     String sessionKey = generateSessionKey();
-    String operation = "generateAssistantResponse";
+    String operation = "generateNcsCodeResponse";
+    String vectorStoreId = config.getNcsCodeVectorStoreId();
 
-    secureLogger.logApiCall(sessionKey, "/threads", userInput.length());
+    if (vectorStoreId == null || vectorStoreId.isBlank()) {
+      return Mono.error(errorHandler.createException(sessionKey, operation,
+              new IllegalStateException("NCS_CODE_VECTOR_STORE_ID 환경 변수가 비어 있습니다.")));
+    }
+
+    secureLogger.logApiCall(sessionKey, "/responses", userInput.length());
+
+    Map<String, Object> requestBody = Map.of(
+            "model", config.getModel(),
+            "temperature", config.getTemperature(),
+            "instructions", NCS_CODE_INSTRUCTIONS,
+            "input", userInput,
+            "tools", List.of(Map.of(
+                    "type", "file_search",
+                    "vector_store_ids", List.of(vectorStoreId))),
+            "tool_choice", "required",
+            "store", false // 이력서 내용이 들어가므로 OpenAI 에 응답을 보관하지 않는다
+    );
+
     long startTime = System.currentTimeMillis();
 
-    return createThread(sessionKey, operation)
-            .flatMap(threadId -> addMessageToThread(threadId, userInput, sessionKey, operation))
-            .flatMap(threadId -> runAssistant(threadId, assistantId, sessionKey, operation))
-            .flatMap(entry -> waitForCompletion(entry.getKey(), entry.getValue(), sessionKey, operation))
+    return openAiWebClient.post()
+            .uri("/responses")
+            .bodyValue(requestBody)
+            .retrieve()
+            .bodyToMono(JsonNode.class)
+            .map(this::extractOutputText)
             .timeout(Duration.ofSeconds(60))
-            .map(response -> {
-              long duration = System.currentTimeMillis() - startTime;
-              secureLogger.logApiResponse(sessionKey, response.length(), duration);
-              return response;
-            })
+            .doOnNext(response -> secureLogger.logApiResponse(
+                    sessionKey, response.length(), System.currentTimeMillis() - startTime))
             .onErrorMap(throwable -> {
               OpenAiErrorHandler.OpenAiException exception = errorHandler.createException(
                   sessionKey, operation, throwable);
@@ -108,131 +123,20 @@ public class OpenAiClient {
             });
   }
 
-  private Mono<String> waitForCompletion(String threadId, String runId, String sessionKey, String operation) {
-    return Mono.defer(() ->
-                    openAiWebClient.get()
-                            .uri("/threads/" + threadId + "/runs/" + runId)
-                            .retrieve()
-                            .bodyToMono(JsonNode.class)
-            )
-            .expand(json -> {
-              String status = json.get("status").asText();
-
-              if ("completed".equals(status) || "failed".equals(status) ||
-                  "cancelled".equals(status) || "expired".equals(status)) {
-                return Mono.empty(); // 완료 상태이므로 더 이상 폴링하지 않음
-              }
-
-              // 상태에 따른 적응형 딜레이: 처리 중일 때는 더 짧은 간격으로 체크
-              Duration delay = "in_progress".equals(status) ?
-                  Duration.ofMillis(500) : Duration.ofSeconds(1);
-
-              return Mono.delay(delay)
-                      .then(openAiWebClient.get()
-                              .uri("/threads/" + threadId + "/runs/" + runId)
-                              .retrieve()
-                              .bodyToMono(JsonNode.class));
-            })
-            .last() // 마지막 상태만 취함
-            .flatMap(json -> {
-              String status = json.get("status").asText();
-              if ("completed".equals(status)) {
-                return getMessagesFromThread(threadId, sessionKey, operation);
-              } else {
-                secureLogger.logApiError(sessionKey, operation, "RUN_FAILED", "Status: " + status);
-                return Mono.error(new IllegalStateException("Assistant run 실패. Status: " + status));
-              }
-            })
-            .onErrorMap(throwable -> {
-              if (!(throwable instanceof IllegalStateException)) {
-                OpenAiErrorHandler.OpenAiException exception = errorHandler.createException(
-                    sessionKey, operation + "_wait_completion", throwable);
-                errorHandler.handleCriticalError(errorHandler.createErrorContext(
-                    sessionKey, operation + "_wait_completion", throwable));
-                return exception;
-              }
-              return throwable;
-            });
-  }
-
-  private Mono<String> getMessagesFromThread(String threadId, String sessionKey, String operation) {
-    return openAiWebClient.get()
-            .uri("/threads/" + threadId + "/messages")
-            .retrieve()
-            .bodyToMono(JsonNode.class)
-            .map(json -> {
-              JsonNode data = json.get("data");
-              for (JsonNode message : data) {
-                if ("assistant".equals(message.get("role").asText())) {
-                  return message.get("content").get(0).get("text").get("value").asText();
-                }
-              }
-              return "[No assistant response]";
-            })
-            .onErrorMap(throwable -> {
-              OpenAiErrorHandler.OpenAiException exception = errorHandler.createException(
-                  sessionKey, operation + "_get_messages", throwable);
-              errorHandler.handleCriticalError(errorHandler.createErrorContext(
-                  sessionKey, operation + "_get_messages", throwable));
-              return exception;
-            });
-  }
-
-  /**
-   * 새로운 스레드 생성
-   */
-  private Mono<String> createThread(String sessionKey, String operation) {
-    return openAiWebClient.post()
-            .uri("/threads")
-            .body(BodyInserters.fromValue(Collections.emptyMap()))
-            .retrieve()
-            .onStatus(HttpStatusCode::isError, response ->
-                    response.bodyToMono(String.class).flatMap(body -> {
-                      secureLogger.logApiError(sessionKey, operation + "_create_thread", "HTTP_ERROR", body);
-                      return Mono.error(new RuntimeException("OpenAI 스레드 생성 오류: " + body));
-                    })
-            )
-            .bodyToMono(JsonNode.class)
-            .map(json -> json.get("id").asText());
-  }
-
-  /**
-   * 스레드에 메시지 추가
-   */
-  private Mono<String> addMessageToThread(String threadId, String userInput, String sessionKey, String operation) {
-    return openAiWebClient.post()
-            .uri("/threads/" + threadId + "/messages")
-            .bodyValue(Map.of(
-                    "role", "user",
-                    "content", userInput
-            ))
-            .retrieve()
-            .onStatus(HttpStatusCode::isError, response ->
-                    response.bodyToMono(String.class).flatMap(body -> {
-                      secureLogger.logApiError(sessionKey, operation + "_add_message", "HTTP_ERROR", body);
-                      return Mono.error(new RuntimeException("OpenAI 메시지 추가 오류: " + body));
-                    })
-            )
-            .bodyToMono(JsonNode.class)
-            .thenReturn(threadId);
-  }
-
-  /**
-   * Assistant 실행
-   */
-  private Mono<Map.Entry<String, String>> runAssistant(String threadId, String assistantId, String sessionKey, String operation) {
-    return openAiWebClient.post()
-            .uri("/threads/" + threadId + "/runs")
-            .bodyValue(Map.of("assistant_id", assistantId))
-            .retrieve()
-            .onStatus(HttpStatusCode::isError, response ->
-                    response.bodyToMono(String.class).flatMap(body -> {
-                      secureLogger.logApiError(sessionKey, operation + "_run_assistant", "HTTP_ERROR", body);
-                      return Mono.error(new RuntimeException("OpenAI Assistant 실행 오류: " + body));
-                    })
-            )
-            .bodyToMono(JsonNode.class)
-            .map(json -> Map.entry(threadId, json.get("id").asText()));
+  // output 배열에는 file_search_call 항목도 섞여 있어 message 의 output_text 만 모은다
+  private String extractOutputText(JsonNode json) {
+    StringBuilder text = new StringBuilder();
+    for (JsonNode item : json.path("output")) {
+      for (JsonNode content : item.path("content")) {
+        if ("output_text".equals(content.path("type").asText())) {
+          text.append(content.path("text").asText());
+        }
+      }
+    }
+    if (text.isEmpty()) {
+      throw new RuntimeException("OpenAI 응답에 텍스트가 없습니다. status: " + json.path("status").asText());
+    }
+    return text.toString();
   }
 
   private String generateSessionKey() {

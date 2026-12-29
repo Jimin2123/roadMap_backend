@@ -849,4 +849,32 @@ public class DiagnosisService {
 
         log.debug("[DiagnosisService.verifyDiagnosisOwnership] EXIT - ownership verified successfully");
     }
+
+    /**
+     * 회원이 가장 최근에 완료한 진단 결과를 조회합니다. 완료한 진단이 없으면 비어 있습니다.
+     */
+    @Transactional(readOnly = true)
+    public Optional<DiagnosisResultResponse> findLatestDiagnosisResult(Long memberId) {
+        return diagnosisResultRepository
+                .findFirstByMemberIdAndStatusOrderByCreatedAtDesc(memberId, DiagnosisStatus.COMPLETED)
+                .map(diagnosis -> findDiagnosisResult(diagnosis.getId(), memberId));
+    }
+
+    /**
+     * 이미 완료되거나 실패한 진단의 최종 진행 상태를 반환합니다. 진행 중이면 비어 있습니다.
+     */
+    @Transactional(readOnly = true)
+    public Optional<DiagnosisProgressResponse> findFinishedProgress(Long diagnosisId) {
+        return diagnosisResultRepository.findById(diagnosisId)
+                .filter(diagnosis -> diagnosis.isCompleted() || diagnosis.isFailed())
+                .map(diagnosis -> DiagnosisProgressResponse.builder()
+                        .diagnosisId(diagnosisId)
+                        .status(diagnosis.getStatus())
+                        .currentStep(DiagnosisStep.FINAL_REPORT)
+                        .progressPercentage(100)
+                        .currentMessage(diagnosis.isCompleted()
+                                ? "진단이 완료되었습니다."
+                                : "진단에 실패했습니다. 프로필과 이력서를 확인한 뒤 다시 시도해주세요.")
+                        .build());
+    }
 }

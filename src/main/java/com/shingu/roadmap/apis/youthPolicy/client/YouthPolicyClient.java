@@ -20,15 +20,18 @@ public class YouthPolicyClient {
     this.restClient = restClient;
   }
 
-  public YouthPolicyListResponse getYouthPolicyList(int pageNum, int pageSize, int zoneCode) {
+  public YouthPolicyListResponse getYouthPolicyList(int pageNum, int pageSize, String sigunguCode) {
     UriComponentsBuilder builder = UriComponentsBuilder
             .fromUriString(youthPolicyProperties.getBaseUrl())
             .queryParam("apiKeyNm", youthPolicyProperties.getApiKey())
             .queryParam("pageNum", pageNum)
             .queryParam("pageSize", pageSize)
             .queryParam("pageType", "1")
-            .queryParam("zipCd", String.valueOf(zoneCode))
             .queryParam("rtnType", "JSON");
+    // 이름은 zipCd 지만 우편번호가 아니라 시군구 코드를 받는다.
+    if (sigunguCode != null) {
+      builder.queryParam("zipCd", sigunguCode);
+    }
 
     String uri = builder.build(false).encode().toUriString();
 

@@ -20,7 +20,10 @@ public record AddressResponse(
         String regionCity,
 
         @Schema(description = "우편번호", example = "06236")
-        String zonecode
+        String zonecode,
+
+        @Schema(description = "시군구 코드", example = "11680")
+        String sigunguCode
 ) {
 
   public static AddressResponse from(Address address) {
@@ -30,7 +33,8 @@ public record AddressResponse(
             address.getAddressJibun(),
             address.getAddressDetail(),
             address.getRegionCity(),
-            address.getZonecode()
+            address.getZonecode(),
+            address.getSigunguCode()
     );
   }
 

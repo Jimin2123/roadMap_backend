@@ -37,7 +37,8 @@ public class NcsCodeRecommendationWorkflow {
     /**
      * 희망 직무 기반 NCS 코드 추천
      */
-    @Cacheable(value = OpenAiCacheConfig.NCS_CODE_RECOMMENDATION_CACHE, keyGenerator = "openAiCacheKeyGenerator")
+    @Cacheable(value = OpenAiCacheConfig.NCS_CODE_RECOMMENDATION_CACHE, keyGenerator = "openAiCacheKeyGenerator",
+            unless = "#result == null || #result.isEmpty()") // NCS API 가 잠시 실패해 나온 빈 결과는 남기지 않는다
     public Mono<Set<String>> recommendDesiredJobCodeUsingAssistant(String desiredJob) {
         String userPrompt = String.format(
                 """
@@ -68,7 +69,8 @@ public class NcsCodeRecommendationWorkflow {
      * 2. NCS API를 통해 추천된 코드 검증 및 상세 정보 조회
      * 3. AI가 상세 정보(직무명, 설명)를 참고하여 최종 검증
      */
-    @Cacheable(value = OpenAiCacheConfig.NCS_CODE_RECOMMENDATION_CACHE, keyGenerator = "openAiCacheKeyGenerator")
+    @Cacheable(value = OpenAiCacheConfig.NCS_CODE_RECOMMENDATION_CACHE, keyGenerator = "openAiCacheKeyGenerator",
+            unless = "#result == null || #result.isEmpty()") // NCS API 가 잠시 실패해 나온 빈 결과는 남기지 않는다
     public Mono<Set<String>> recommendNcsCodeUsingAssistant(Profile profile) {
         String skillsWithProficiency = profile.getProfileSkills().stream()
                 .map(ps -> String.format("%s (%s)", ps.getSkill().getName(), ps.getProficiency()))
@@ -299,7 +301,7 @@ public class NcsCodeRecommendationWorkflow {
                     .map(NcsOccupation::getDutyCd)
                     .collect(Collectors.toSet());
 
-            return openAiClient.generateAssistantResponse(validationPrompt)
+            return openAiClient.generateNcsCodeResponse(validationPrompt)
                     .flatMap(validationResponse -> {
                         try {
                             List<String> codes = objectMapper.readValue(validationResponse.trim(), new TypeReference<>() {});
@@ -425,11 +427,11 @@ public class NcsCodeRecommendationWorkflow {
     }
 
     /**
-     * Assistant API를 호출하고 응답(JSON 배열 문자열)을 Set<String>으로 파싱합니다.
+     * OpenAI를 호출하고 응답(JSON 배열 문자열)을 Set<String>으로 파싱합니다.
      * (파싱 실패 시 안전하게 빈 Set을 반환하도록 로직 유지)
      */
     private Mono<Set<String>> getNcsCodesFromAssistant(String userPrompt) {
-        return openAiClient.generateAssistantResponse(userPrompt)
+        return openAiClient.generateNcsCodeResponse(userPrompt)
                 .map(response -> {
                     if (log.isDebugEnabled()) {
                         jsonResponseParser.logJsonExtractionProcess(response);

@@ -14,6 +14,8 @@ import io.swagger.v3.oas.annotations.info.Info;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.security.SecurityScheme;
 import lombok.RequiredArgsConstructor;
+import jakarta.servlet.DispatcherType;
+import org.springframework.http.HttpMethod;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
@@ -67,8 +69,11 @@ public class SecurityConfig {
             )
             .cors(Customizer.withDefaults()) // CORS 설정
             .authorizeHttpRequests(req -> req
+                    // 최초 요청에서 이미 인가된 뒤의 내부 재디스패치(SSE 완료, /error 렌더링)
+                    .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
+                    .requestMatchers(HttpMethod.POST, "/api/v1/member").permitAll() // 회원 가입
+                    .requestMatchers(HttpMethod.GET, "/api/v1/images/**").permitAll() // 이미지 조회
                     .requestMatchers(
-                            "/api/v1/member", // 회원 가입
                             "/api/v1/auth/login", // 로그인
                             "/api/v1/auth/refreshToken", // 리프레시 토큰
                             "/api/v1/jobs", // 채용 공고 조회
@@ -76,10 +81,8 @@ public class SecurityConfig {
                             "/api/v1/training", // 교육 과정 조회
                             "/api/v1/policy", // 정책 조회
                             "/api/v1/certificate/exam-schedule", // 자격증 시험 일정 조회
-                            "/api/v1/diagnosis/*/stream", // SSE 스트림 (async dispatch 허용, 컨트롤러에서 인증 검증)
                             "/api-docs/**",
                             "/v3/api-docs/**",
-                            "/api/v1/images/**",
                             "/swagger-ui/**",
                             "/swagger-ui.html"
                     ).permitAll()

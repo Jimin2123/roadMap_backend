@@ -61,7 +61,7 @@ public class JobRecommendationWorkflow {
      * 사용자 프로필, KSA 분석 결과, NCS 코드를 기반으로 AI가 채용공고를 추천합니다.
      *
      * 페이지네이션 전략:
-     * 1. 1페이지부터 시작하여 Saramin API에서 채용공고 조회
+     * 1. 첫 페이지(0)부터 시작하여 Saramin API에서 채용공고 조회
      * 2. OpenAI를 사용하여 각 공고의 매칭 점수와 추천 이유 생성
      * 3. 매칭 점수 65점 이상인 공고만 수집
      * 4. 10개 이상 수집될 때까지 다음 페이지로 이동 (최대 20페이지)
@@ -126,7 +126,7 @@ public class JobRecommendationWorkflow {
      * 페이지네이션을 통해 적합한 채용공고를 수집합니다.
      *
      * 로직:
-     * 1. 페이지 번호 1부터 순차적으로 Saramin API 호출
+     * 1. 페이지 번호 0부터 순차적으로 Saramin API 호출
      * 2. 각 페이지의 공고를 OpenAI로 평가
      * 3. 매칭 점수 65점 이상만 수집
      * 4. 10개 수집되거나 최대 20페이지에 도달할 때까지 반복
@@ -138,7 +138,7 @@ public class JobRecommendationWorkflow {
 
         return Mono.fromCallable(() -> {
             List<JobRecommendationResponse> qualifiedJobs = new ArrayList<>();
-            int currentPage = 1; // 페이지 번호는 1부터 시작
+            int currentPage = 0; // 사람인 페이지 번호는 0부터 시작
             int pagesExplored = 0;
 
             log.info("[JobRecommendationWorkflow] Starting pagination - target: {} jobs, maxPages: {}",
@@ -192,7 +192,7 @@ public class JobRecommendationWorkflow {
                     currentPage++;
 
                     // 더 이상 페이지가 없으면 종료
-                    if ((currentPage - 1) * JOBS_PER_PAGE >= totalJobs) {
+                    if (currentPage * JOBS_PER_PAGE >= totalJobs) {
                         log.info("[JobRecommendationWorkflow] Reached end of available jobs");
                         break;
                     }

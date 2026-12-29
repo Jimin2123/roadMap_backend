@@ -50,7 +50,7 @@ server:
 file:
   upload:
     path: uploads/images # 이미지 파일 저장 경로
-    base-url: http://localhost:8080 # 이미지 URL 생성을 위한 기본 URL
+    base-url: ${FILE_BASE_URL:http://localhost:8080} # 이미지 URL 생성을 위한 기본 URL (배포 시 FILE_BASE_URL 로 설정)
 
 logging:
   level:
@@ -70,7 +70,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: "*" # Actuator의 모든 엔드포인트를 외부에 노출 (주의: 운영 환경에서는 제한 필요)
+        include: health,info # heapdump/env 는 비밀값이 유출되므로 노출하지 않음
   endpoint:
     health:
       show-details: always # `/actuator/health`에서 상세 상태 정보를 항상 보여줌

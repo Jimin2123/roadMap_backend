@@ -71,8 +71,6 @@ public class SaraminClient {
 
     URI uri = builder.build(false).encode().toUri();
 
-    System.out.println(uri);
-
     return restClient.get()
             .uri(uri)
             .retrieve()

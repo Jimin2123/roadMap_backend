@@ -27,7 +27,7 @@ public class AuthController implements AuthControllerSwagger {
   private final AuthService authService;
   private final Environment environment;
 
-  private static final String REFRESH_COOKIE_NAME = "refreshToken";
+  public static final String REFRESH_COOKIE_NAME = "refreshToken";
   private static final int REFRESH_COOKIE_MAX_AGE_SEC = 14 * 24 * 60 * 60;
 
   @Override

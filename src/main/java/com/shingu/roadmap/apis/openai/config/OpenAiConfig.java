@@ -23,8 +23,8 @@ public class OpenAiConfig {
   @NotBlank
   private String model;
 
-  @NotBlank
-  private String ncsCodeAssistantId;
+  // 비어 있어도 서버는 켜지고, NCS 코드 추천을 호출할 때만 실패한다
+  private String ncsCodeVectorStoreId;
 
   @Min(0) @Max(1)
   private double temperature;

@@ -63,10 +63,7 @@ public class ProfileSkill {
   void setSkill(Skill skill) { this.skill = skill; }
 
   public static ProfileSkill of(Profile profile, Skill skill, SkillProficiency proficiency) {
-    return ProfileSkill.builder()
-            .profile(profile)
-            .skill(skill)
-            .proficiency(proficiency)
-            .build();
+    // builder()는 빈 id 를 만들어 Set 이 서로 다른 기술을 같은 것으로 보므로, id 를 채우는 생성자를 사용한다.
+    return new ProfileSkill(profile, skill, proficiency);
   }
 }
