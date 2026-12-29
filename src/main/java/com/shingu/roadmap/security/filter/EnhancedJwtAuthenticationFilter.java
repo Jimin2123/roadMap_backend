@@ -5,6 +5,7 @@ import com.shingu.roadmap.security.event.SecurityEventPublisher;
 import com.shingu.roadmap.security.jwt.JwtUtil;
 import com.shingu.roadmap.security.jwt.TokenType;
 import com.shingu.roadmap.security.jwt.TokenValidationResult;
+import com.shingu.roadmap.security.model.CustomUserDetails;
 import com.shingu.roadmap.security.service.CustomUserDetailsService;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
@@ -144,6 +145,12 @@ public class EnhancedJwtAuthenticationFilter extends OncePerRequestFilter {
             }
 
             UserDetails userDetails = userDetailsService.loadUserByUsername(email);
+
+            // 탈퇴 후 같은 이메일로 다시 가입한 계정에 예전 토큰으로 접근하는 것을 막는다.
+            if (userDetails instanceof CustomUserDetails member
+                    && !String.valueOf(member.getMemberId()).equals(claims.getSubject())) {
+                throw new IllegalStateException("JWT subject does not match the current member");
+            }
 
             UsernamePasswordAuthenticationToken authentication =
                     new UsernamePasswordAuthenticationToken(

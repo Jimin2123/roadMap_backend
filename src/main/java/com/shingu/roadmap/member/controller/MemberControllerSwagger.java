@@ -74,4 +74,32 @@ public interface MemberControllerSwagger {
           CustomUserDetails userDetails,
           com.shingu.roadmap.member.dto.request.ProfileUpdateRequest request
   );
+
+  @SecurityRequirement(name = "bearerAuth")
+  @Operation(
+          summary = "비밀번호 변경",
+          description = "현재 비밀번호를 확인한 뒤 변경합니다. 기존 로그인은 해제되어 다시 로그인해야 합니다.",
+          responses = {
+                  @ApiResponse(responseCode = "204", description = "변경 성공"),
+                  @ApiResponse(responseCode = "400", description = "현재 비밀번호 불일치 또는 형식 오류")
+          }
+  )
+  ResponseEntity<Void> changePassword(
+          CustomUserDetails userDetails,
+          com.shingu.roadmap.member.dto.request.PasswordChangeRequest request
+  );
+
+  @SecurityRequirement(name = "bearerAuth")
+  @Operation(
+          summary = "회원 탈퇴",
+          description = "비밀번호를 확인한 뒤 회원과 모든 관련 데이터를 삭제합니다. 복구할 수 없습니다.",
+          responses = {
+                  @ApiResponse(responseCode = "204", description = "탈퇴 성공"),
+                  @ApiResponse(responseCode = "400", description = "비밀번호 불일치")
+          }
+  )
+  ResponseEntity<Void> withdraw(
+          CustomUserDetails userDetails,
+          com.shingu.roadmap.member.dto.request.WithdrawalRequest request
+  );
 }

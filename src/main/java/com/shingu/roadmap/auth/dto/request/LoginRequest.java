@@ -16,4 +16,10 @@ public record LoginRequest(
         @NotBlank(message = "비밀번호는 필수입니다.")
         @Size(min = 8, max = 16, message = "비밀번호는 8~16자여야 합니다.")
         String password
-) { }
+) {
+    /** 요청 본문이 DEBUG 로그에 그대로 남으므로 비밀번호를 가린다. */
+    @Override
+    public String toString() {
+        return "LoginRequest[email=" + email + ", password=***]";
+    }
+}

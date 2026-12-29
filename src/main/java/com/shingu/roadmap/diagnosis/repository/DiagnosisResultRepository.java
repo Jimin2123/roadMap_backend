@@ -88,4 +88,12 @@ public interface DiagnosisResultRepository extends JpaRepository<DiagnosisResult
     @Query("UPDATE DiagnosisResult d SET d.status = :failed WHERE d.status IN :interrupted")
     int failInterrupted(@Param("failed") DiagnosisStatus failed,
                         @Param("interrupted") List<DiagnosisStatus> interrupted);
+
+    /**
+     * 회원의 모든 진단 결과 삭제 (회원 탈퇴용)
+     */
+    @Modifying
+    @Transactional
+    @Query("DELETE FROM DiagnosisResult d WHERE d.memberId = :memberId")
+    void deleteByMemberId(@Param("memberId") Long memberId);
 }
