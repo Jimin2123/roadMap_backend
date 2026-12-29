@@ -1,4 +1,4 @@
-# 프로퍼티스 추가 시키면 SQL INSERT 한번 실행 --spring.profiles.active=seed
+# 로컬 설정 견본. application-dev.yml 로 복사해서 쓴다 (README 참고)
 
 spring:
   datasource:
@@ -16,6 +16,7 @@ spring:
     properties:
       hibernate:
         format_sql: true # SQL 출력 시 보기 좋게 포맷팅
+        default_batch_fetch_size: 100 # N+1 문제 방지 - 컬렉션을 배치로 페치 (100개씩)
   sql:
     init:
       mode: never # 초기 데이터는 SeedDataInitializer 가 비어 있는 테이블에만 자동으로 넣음
@@ -26,7 +27,9 @@ spring:
       api-key: ${OPENAI_API_KEY}
       base-url: https://api.openai.com
       chat:
-        model: gpt-4o
+        options:
+          model: gpt-4o
+          temperature: 0.7
 
   # Redis 설정
   data:
@@ -73,12 +76,11 @@ career-net:
   api-key: ${CAREER_NET_API_KEY}
 
 jwt:
-  secret-key: ${JWT_SECRET}
   issuer: ${TOKEN_ISSUER}
-  access-token:
-    secret-key: ${JWT_ACCESS_TOKEN_SECRET_KEY}
-    expiration: ${JWT_ACCESS_TOKEN_EXPIRATION_TIME}
-  refresh-token:
-    secret-key: ${JWT_REFRESH_TOKEN_SECRET_KEY}
-    expiration: ${JWT_REFRESH_TOKEN_EXPIRATION_TIME}
   audience: ${TOKEN_AUDIENCE}
+  access:
+    secret-key: ${JWT_ACCESS_TOKEN_SECRET_KEY} # 32자 이상
+    expiration: ${JWT_ACCESS_TOKEN_EXPIRATION_TIME:3600000} # 밀리초 (1시간)
+  refresh:
+    secret-key: ${JWT_REFRESH_TOKEN_SECRET_KEY} # 32자 이상
+    expiration: ${JWT_REFRESH_TOKEN_EXPIRATION_TIME:1209600000} # 밀리초 (14일)
