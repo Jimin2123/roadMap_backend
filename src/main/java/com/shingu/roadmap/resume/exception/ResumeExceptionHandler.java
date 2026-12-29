@@ -28,13 +28,13 @@ public class ResumeExceptionHandler {
 
     @ExceptionHandler(ResumeCreationException.class)
     public ResponseEntity<Map<String, Object>> handleResumeCreationException(ResumeCreationException e) {
-        log.error("Resume creation failed: {}", e.getMessage());
+        log.error("Resume creation failed", e); // 원인 예외까지 남긴다
         return createErrorResponse(e, HttpStatus.INTERNAL_SERVER_ERROR);
     }
 
     @ExceptionHandler(ResumeUpdateException.class)
     public ResponseEntity<Map<String, Object>> handleResumeUpdateException(ResumeUpdateException e) {
-        log.error("Resume update failed: {}", e.getMessage());
+        log.error("Resume update failed", e);
         return createErrorResponse(e, HttpStatus.INTERNAL_SERVER_ERROR);
     }
 

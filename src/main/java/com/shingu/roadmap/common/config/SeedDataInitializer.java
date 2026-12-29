@@ -44,7 +44,10 @@ public class SeedDataInitializer implements ApplicationRunner {
     );
 
     // DDL 은 MariaDB 에서 암묵적 커밋을 일으키므로 반드시 모든 INSERT 이후에 실행합니다.
-    static final String INDEX_SCRIPT = "database/010_diagnosis_results_index_optimization_202511240000.sql";
+    static final List<String> SCHEMA_SCRIPTS = List.of(
+            "database/010_diagnosis_results_index_optimization_202511240000.sql",
+            "database/011_introduction_text_columns_202612290000.sql"
+    );
 
     private final JdbcTemplate jdbcTemplate;
     private final DataSource dataSource;
@@ -60,7 +63,7 @@ public class SeedDataInitializer implements ApplicationRunner {
             execute(seed.script());
             log.info("초기 데이터 적재 완료: {}", seed.table());
         }
-        execute(INDEX_SCRIPT);
+        SCHEMA_SCRIPTS.forEach(this::execute);
     }
 
     private boolean hasRows(String table) {

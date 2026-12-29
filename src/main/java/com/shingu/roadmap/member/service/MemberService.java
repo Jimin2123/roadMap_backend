@@ -17,6 +17,7 @@ import com.shingu.roadmap.member.domain.*;
 import com.shingu.roadmap.member.dto.request.AddressRequest;
 import com.shingu.roadmap.member.dto.request.MemberRequest;
 import com.shingu.roadmap.member.dto.request.ProfileRequest;
+import com.shingu.roadmap.member.dto.request.SkillRequest;
 import com.shingu.roadmap.member.dto.response.MemberResponse;
 import com.shingu.roadmap.member.dto.response.ProfileResponse;
 import com.shingu.roadmap.member.repository.MemberRepository;
@@ -33,7 +34,10 @@ import reactor.core.publisher.Mono;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -87,7 +91,7 @@ public class MemberService {
         }
 
         // 스킬/희망직무 보강
-        enrichWithSkills(req, profile);
+        replaceSkills(req.skills(), profile);
         enrichWithDesiredJobs(req, profile);
 
         return MemberResponse.from(member);
@@ -167,7 +171,7 @@ public class MemberService {
         }
 
         // 스킬/희망직무 보강
-        enrichWithSkillsForUpdate(req, profile);
+        replaceSkills(req.skills(), profile);
         enrichWithDesiredJobsForUpdate(req, profile);
 
         return ProfileResponse.from(profile);
@@ -233,46 +237,38 @@ public class MemberService {
     /* Profile Enrichers */
     /* ====================================================================== */
 
-    private void enrichWithSkills(ProfileRequest req, Profile profile) {
+    private void replaceSkills(Set<SkillRequest> requests, Profile profile) {
         profile.getProfileSkills().clear();
 
         // Flush to persist deletions before adding new entities
         entityManager.flush();
 
-        if (req == null || CollectionUtils.isEmpty(req.skills()))
+        if (CollectionUtils.isEmpty(requests))
             return;
 
+        // DB 는 스킬 이름의 대소문자를 구분하지 않으므로 같은 기준으로 묶는다. (Excel 과 excel 은 같은 스킬)
+        Map<String, SkillRequest> requestsByKey = new LinkedHashMap<>();
+        requests.forEach(request -> requestsByKey.putIfAbsent(skillKey(request.name()), request));
+
         // 배치 조회로 N+1 쿼리 방지
-        Set<String> skillNames = req.skills().stream()
-                .map(com.shingu.roadmap.member.dto.request.SkillRequest::name)
-                .collect(Collectors.toSet());
+        Set<String> names = requestsByKey.values().stream().map(SkillRequest::name).collect(Collectors.toSet());
+        Map<String, Skill> skillsByKey = skillRepository.findAllByNameIn(names).stream()
+                .collect(Collectors.toMap(skill -> skillKey(skill.getName()), skill -> skill));
 
-        // 1. 기존 스킬들을 한 번에 조회
-        java.util.Map<String, Skill> existingSkills = skillRepository.findAllByNameIn(skillNames)
-                .stream()
-                .collect(Collectors.toMap(Skill::getName, s -> s));
-
-        // 2. 새로 생성해야 할 스킬들 추출
-        // (저장 전에는 id 가 모두 null 이라 Set 에 담으면 하나만 남으므로 List 를 사용)
-        List<Skill> newSkills = skillNames.stream()
-                .filter(name -> !existingSkills.containsKey(name))
-                .map(name -> Skill.builder().name(name).build())
+        // 저장 전에는 id 가 모두 null 이라 Set 에 담으면 하나만 남으므로 List 를 사용
+        List<Skill> newSkills = requestsByKey.entrySet().stream()
+                .filter(entry -> !skillsByKey.containsKey(entry.getKey()))
+                .map(entry -> Skill.builder().name(entry.getValue().name().strip()).build())
                 .toList();
+        skillRepository.saveAll(newSkills)
+                .forEach(skill -> skillsByKey.put(skillKey(skill.getName()), skill));
 
-        // 3. 새 스킬들을 배치로 저장
-        if (!newSkills.isEmpty()) {
-            List<Skill> savedSkills = skillRepository.saveAll(newSkills);
-            savedSkills.forEach(skill -> existingSkills.put(skill.getName(), skill));
-        }
+        requestsByKey.forEach((key, request) ->
+                profile.addSkill(ProfileSkill.of(profile, skillsByKey.get(key), request.proficiency())));
+    }
 
-        // 4. ProfileSkill 생성 및 추가
-        for (var skillReq : req.skills()) {
-            Skill skill = existingSkills.get(skillReq.name());
-            if (skill != null) {
-                ProfileSkill ps = ProfileSkill.of(profile, skill, skillReq.proficiency());
-                profile.addSkill(ps);
-            }
-        }
+    private static String skillKey(String name) {
+        return name.strip().toLowerCase(Locale.ROOT);
     }
 
     private void enrichWithDesiredJobs(ProfileRequest req, Profile profile) {
@@ -284,49 +280,6 @@ public class MemberService {
                         .orElseThrow(() -> new JobCodeNotFoundException(String.valueOf(code))))
                 .collect(Collectors.toSet());
         profile.getDesiredJobs().addAll(jobs);
-    }
-
-    private void enrichWithSkillsForUpdate(com.shingu.roadmap.member.dto.request.ProfileUpdateRequest req,
-            Profile profile) {
-        profile.getProfileSkills().clear();
-
-        // Flush to persist deletions before adding new entities
-        entityManager.flush();
-
-        if (req == null || CollectionUtils.isEmpty(req.skills()))
-            return;
-
-        // 배치 조회로 N+1 쿼리 방지
-        Set<String> skillNames = req.skills().stream()
-                .map(com.shingu.roadmap.member.dto.request.SkillRequest::name)
-                .collect(Collectors.toSet());
-
-        // 1. 기존 스킬들을 한 번에 조회
-        java.util.Map<String, Skill> existingSkills = skillRepository.findAllByNameIn(skillNames)
-                .stream()
-                .collect(Collectors.toMap(Skill::getName, s -> s));
-
-        // 2. 새로 생성해야 할 스킬들 추출
-        // (저장 전에는 id 가 모두 null 이라 Set 에 담으면 하나만 남으므로 List 를 사용)
-        List<Skill> newSkills = skillNames.stream()
-                .filter(name -> !existingSkills.containsKey(name))
-                .map(name -> Skill.builder().name(name).build())
-                .toList();
-
-        // 3. 새 스킬들을 배치로 저장
-        if (!newSkills.isEmpty()) {
-            List<Skill> savedSkills = skillRepository.saveAll(newSkills);
-            savedSkills.forEach(skill -> existingSkills.put(skill.getName(), skill));
-        }
-
-        // 4. ProfileSkill 생성 및 추가
-        for (var skillReq : req.skills()) {
-            Skill skill = existingSkills.get(skillReq.name());
-            if (skill != null) {
-                ProfileSkill ps = ProfileSkill.of(profile, skill, skillReq.proficiency());
-                profile.addSkill(ps);
-            }
-        }
     }
 
     private void enrichWithDesiredJobsForUpdate(com.shingu.roadmap.member.dto.request.ProfileUpdateRequest req,
