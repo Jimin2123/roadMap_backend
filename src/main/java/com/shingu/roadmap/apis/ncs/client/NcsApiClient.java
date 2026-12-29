@@ -1,5 +1,8 @@
 package com.shingu.roadmap.apis.ncs.client;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.shingu.roadmap.apis.ncs.config.NcsApiProperties;
 import com.shingu.roadmap.apis.ncs.dto.response.*;
 import lombok.RequiredArgsConstructor;
@@ -15,10 +18,13 @@ public class NcsApiClient {
 
   private final NcsApiProperties ncsApiProperties;
   private final RestClient restClient;
+  private final ObjectMapper objectMapper;
 
-  NcsApiClient(@Qualifier("ncsRestClient") RestClient restClient, NcsApiProperties ncsApiProperties) {
+  NcsApiClient(@Qualifier("ncsRestClient") RestClient restClient, NcsApiProperties ncsApiProperties,
+               ObjectMapper objectMapper) {
     this.restClient = restClient;
     this.ncsApiProperties = ncsApiProperties;
+    this.objectMapper = objectMapper;
   }
 
   /**
@@ -29,7 +35,7 @@ public class NcsApiClient {
    */
   public NcsOccupationResponse getOccupation(String ncsCode) {
     UriComponentsBuilder builder = UriComponentsBuilder
-            .fromUriString(ncsApiProperties.getBaseUrl() + "/openapi2.do")
+            .fromUriString(ncsApiProperties.getBaseUrl() + "/ncsDutyInfo")
             .queryParam("serviceKey", ncsApiProperties.getServiceKey().trim())
             .queryParam("pageNo", 1)
             .queryParam("numOfRows", 10)
@@ -38,10 +44,7 @@ public class NcsApiClient {
 
     URI uri = builder.build(true).encode().toUri();
 
-    return restClient.get()
-            .uri(uri)
-            .retrieve()
-            .body(NcsOccupationResponse.class);
+    return fetch(uri, NcsOccupationResponse.class);
   }
 
   /**
@@ -53,17 +56,14 @@ public class NcsApiClient {
    */
   public NcsTrainingStandardResponse getNcsTrainingStandard(String ncsCode) {
     UriComponentsBuilder builder = UriComponentsBuilder
-            .fromUriString(ncsApiProperties.getBaseUrl() + "/openapi11.do")
+            .fromUriString(ncsApiProperties.getBaseUrl() + "/ncsTrainCsdrInfo")
             .queryParam("serviceKey", ncsApiProperties.getServiceKey().trim())
             .queryParam("returnType", "JSON")
             .queryParam("dutyCd", ncsCode);
 
     URI uri = builder.build(true).encode().toUri();
 
-    return restClient.get()
-            .uri(uri)
-            .retrieve()
-            .body(NcsTrainingStandardResponse.class);
+    return fetch(uri, NcsTrainingStandardResponse.class);
   }
 
   /**
@@ -74,16 +74,13 @@ public class NcsApiClient {
    */
   public NcsJobPositionResponse getNcsJobPosition(String ncsCode) {
     UriComponentsBuilder builder = UriComponentsBuilder
-            .fromUriString(ncsApiProperties.getBaseUrl() + "/openapi9.do")
+            .fromUriString(ncsApiProperties.getBaseUrl() + "/ncsClposInfo")
             .queryParam("serviceKey", ncsApiProperties.getServiceKey().trim())
             .queryParam("returnType", "JSON")
             .queryParam("dutyCd", ncsCode);
     URI uri = builder.build(true).encode().toUri();
 
-    return restClient.get()
-            .uri(uri)
-            .retrieve()
-            .body(NcsJobPositionResponse.class);
+    return fetch(uri, NcsJobPositionResponse.class);
   }
 
   /**
@@ -93,7 +90,7 @@ public class NcsApiClient {
    */
   public NcsCompUnitResponse getNcsCompetencyUnit(String ncsCode) {
     UriComponentsBuilder builder = UriComponentsBuilder
-            .fromUriString(ncsApiProperties.getBaseUrl() + "/openapi3.do")
+            .fromUriString(ncsApiProperties.getBaseUrl() + "/ncsCompeUnitInfo")
             .queryParam("serviceKey", ncsApiProperties.getServiceKey().trim())
             .queryParam("returnType", "JSON")
             .queryParam("pageNo", 1)
@@ -102,10 +99,7 @@ public class NcsApiClient {
 
     URI uri = builder.build(true).encode().toUri();
 
-    return restClient.get()
-            .uri(uri)
-            .retrieve()
-            .body(NcsCompUnitResponse.class);
+    return fetch(uri, NcsCompUnitResponse.class);
   }
 
   /**
@@ -116,7 +110,7 @@ public class NcsApiClient {
    */
   public NcsKsaResponse getNcsKsaByDutyCode(String ncsCode, String compUnitCd) {
     UriComponentsBuilder builder = UriComponentsBuilder
-            .fromUriString(ncsApiProperties.getBaseUrl() + "/openapi5.do")
+            .fromUriString(ncsApiProperties.getBaseUrl() + "/ncsKsaInfo")
             .queryParam("serviceKey", ncsApiProperties.getServiceKey().trim())
             .queryParam("returnType", "JSON")
             .queryParam("pageNo", 1)
@@ -126,9 +120,28 @@ public class NcsApiClient {
 
     URI uri = builder.build(true).encode().toUri();
 
-    return restClient.get()
-            .uri(uri)
-            .retrieve()
-            .body(NcsKsaResponse.class);
+    return fetch(uri, NcsKsaResponse.class);
+  }
+
+  private <T> T fetch(URI uri, Class<T> responseType) {
+    JsonNode root = restClient.get().uri(uri).retrieve().body(JsonNode.class);
+    // 인증키 오류 등은 HTTP 200 이어도 data 대신 안내 문구가 온다
+    if (root == null || !root.has("dataInfo")) {
+      JsonNode message = root == null ? null : root.findValue("returnAuthMsg");
+      throw new IllegalStateException("NCS API 오류: " + (message == null ? "알 수 없는 응답" : message.asText()));
+    }
+    return objectMapper.convertValue(unwrapRows(root), responseType);
+  }
+
+  // 목록이 [..] 대신 {"row": [..]} 나 {"row": {..}} 로 와도 같은 배열로 맞춘다
+  private JsonNode unwrapRows(JsonNode node) {
+    if (!node.isObject()) return node;
+    if (node.size() == 1 && node.has("row")) {
+      JsonNode row = node.get("row");
+      return row.isArray() ? row : objectMapper.createArrayNode().add(row);
+    }
+    ObjectNode result = objectMapper.createObjectNode();
+    node.fields().forEachRemaining(field -> result.set(field.getKey(), unwrapRows(field.getValue())));
+    return result;
   }
 }

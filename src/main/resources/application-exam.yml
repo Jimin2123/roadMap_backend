@@ -47,14 +47,14 @@ work24:
 
 openai:
   api-key: ${OPENAI_API_KEY}
-  base-url: https://api.openai.com/v1
+  base-url: https://api.openai.com
   model: gpt-4o
-  ncs-code-assistant-id: ${NCS_CODE_ASSISTANT_ID}
+  ncs-code-vector-store-id: ${NCS_CODE_VECTOR_STORE_ID:}
   temperature: 0.7
 
 ncs:
   service-key: ${E_NCS_SERVICE_KEY}
-  base-url: https://www.ncs.go.kr/api
+  base-url: https://apis.data.go.kr/B490007/ncsInfo
 
 qnet:
   base-url: http://apis.data.go.kr/B490007/qualExamSchd/getQualExamSchdList
