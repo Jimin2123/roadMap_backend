@@ -34,6 +34,14 @@ public interface DiagnosisControllerSwagger {
     );
 
     @Operation(
+            summary = "최근 진단 결과 조회",
+            description = "가장 최근에 완료한 진단 결과를 조회합니다. 완료한 진단이 없으면 204를 반환합니다."
+    )
+    ResponseEntity<DiagnosisResultResponse> getLatestDiagnosisResult(
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    );
+
+    @Operation(
             summary = "최종 진단 결과 조회",
             description = "진단이 완료된 후 최종 결과를 조회합니다."
     )

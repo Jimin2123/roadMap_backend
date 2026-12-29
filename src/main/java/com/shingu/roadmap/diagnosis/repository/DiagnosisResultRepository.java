@@ -55,6 +55,11 @@ public interface DiagnosisResultRepository extends JpaRepository<DiagnosisResult
     Optional<DiagnosisResult> findFirstByMemberIdAndStatus(Long memberId, DiagnosisStatus status);
 
     /**
+     * 회원 ID와 상태로 가장 최근 진단 조회
+     */
+    Optional<DiagnosisResult> findFirstByMemberIdAndStatusOrderByCreatedAtDesc(Long memberId, DiagnosisStatus status);
+
+    /**
      * 특정 회원의 완료된 진단 결과 개수 조회
      *
      * @param memberId 회원 ID

@@ -183,6 +183,20 @@ public class DiagnosisController implements DiagnosisControllerSwagger {
     }
 
     /**
+     * 가장 최근에 완료한 진단 결과 조회
+     * 완료한 진단이 없으면 204를 반환합니다.
+     */
+    @Override
+    @GetMapping("/api/v1/diagnosis/result/latest")
+    public ResponseEntity<DiagnosisResultResponse> getLatestDiagnosisResult(
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
+        return diagnosisService.findLatestDiagnosisResult(userDetails.getMemberId())
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    /**
      * 사용자 직접 직무 선택 (Human-in-the-loop)
      * AI의 신뢰도가 낮아 사용자가 직접 직무를 선택하는 경우
      * 비동기로 진단을 재개하며, SSE를 통해 진행 상황을 확인할 수 있습니다.
