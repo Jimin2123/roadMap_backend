@@ -50,7 +50,7 @@ server:
 file:
   upload:
     path: uploads/images # 이미지 파일 저장 경로
-    base-url: http://localhost:8080 # 이미지 URL 생성을 위한 기본 URL
+    base-url: ${FILE_BASE_URL:http://localhost:8080} # 이미지 URL 생성을 위한 기본 URL (배포 시 FILE_BASE_URL 로 설정)
 
 logging:
   level:
